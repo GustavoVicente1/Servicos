@@ -83,6 +83,30 @@
 
   footer { border-top: 1px solid #E2E0D8; padding: 28px 24px; }
   footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; font-size: 14px; color: #5A6670; }
+
+  /* Chat */
+  .chat-abrir { position: fixed; right: 20px; bottom: 20px; z-index: 50; display: flex; align-items: center; gap: 8px; background: #15212B; color: #F6F5F1; border: 0; border-radius: 999px; padding: 14px 20px; font: 600 16px Inter, system-ui, sans-serif; cursor: pointer; box-shadow: 0 6px 20px rgba(21,33,43,.25); }
+  .chat-abrir:hover { background: #0B6B5D; }
+  .chat { position: fixed; right: 20px; bottom: 20px; z-index: 51; width: min(380px, calc(100vw - 24px)); height: min(560px, calc(100vh - 40px)); background: #FFFFFF; border-radius: 18px; box-shadow: 0 12px 40px rgba(21,33,43,.25); display: flex; flex-direction: column; overflow: hidden; }
+  .chat[hidden], .chat-abrir[hidden] { display: none; }
+  .chat-topo { background: #15212B; color: #F6F5F1; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .chat-topo p { font-weight: 600; font-size: 15px; }
+  .chat-topo small { display: block; font-weight: 400; font-size: 12px; color: #C9D1D6; }
+  .chat-fechar { background: transparent; border: 0; color: #F6F5F1; width: 44px; height: 44px; border-radius: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .chat-fechar:hover { background: rgba(255,255,255,.1); }
+  .chat-msgs { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; background: #F6F5F1; }
+  .msg { max-width: 85%; padding: 10px 14px; border-radius: 14px; font-size: 15px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+  .msg-bot { align-self: flex-start; background: #FFFFFF; border: 1px solid #E2E0D8; }
+  .msg-eu { align-self: flex-end; background: #0B6B5D; color: #FFFFFF; }
+  .msg-digitando { align-self: flex-start; color: #5A6670; font-size: 14px; }
+  .chat-whats { align-self: flex-start; padding: 12px 16px; font-size: 15px; border-radius: 12px; }
+  .chat-form { display: flex; gap: 8px; padding: 12px; border-top: 1px solid #E2E0D8; }
+  .chat-form label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .chat-form input { flex: 1; min-width: 0; border: 1px solid #C9CCC4; border-radius: 10px; padding: 12px; font: 15px Inter, system-ui, sans-serif; }
+  .chat-form input:focus { outline: 2px solid #0B6B5D; outline-offset: 1px; border-color: transparent; }
+  .chat-form button { border: 0; background: #0B6B5D; color: #FFFFFF; border-radius: 10px; padding: 0 16px; min-width: 44px; font: 600 15px Inter, system-ui, sans-serif; cursor: pointer; }
+  .chat-form button:disabled { opacity: .5; cursor: default; }
+  @media (max-width: 480px) { .chat { right: 12px; bottom: 12px; width: calc(100vw - 24px); } .chat-abrir { right: 12px; bottom: 12px; } }
 </style>
 </head>
 <body>
@@ -179,6 +203,128 @@
     <a href="https://gustavovicente1.github.io">gustavovicente1.github.io</a>
   </div>
 </footer>
+
+
+<!-- Chat com o assistente virtual -->
+<button class="chat-abrir" id="chatAbrir" type="button" hidden aria-controls="chat" aria-expanded="false">
+  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+  Tire suas dúvidas
+</button>
+<section class="chat" id="chat" hidden role="dialog" aria-label="Chat com o assistente do Gustavo">
+  <div class="chat-topo">
+    <p>Assistente do Gustavo<small>Responde na hora · assistente virtual</small></p>
+    <button class="chat-fechar" id="chatFechar" type="button" aria-label="Fechar chat">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <div class="chat-msgs" id="chatMsgs" aria-live="polite"></div>
+  <form class="chat-form" id="chatForm">
+    <label for="chatTexto">Sua mensagem</label>
+    <input id="chatTexto" type="text" maxlength="1000" autocomplete="off" placeholder="Escreva sua dúvida..." required>
+    <button type="submit" id="chatEnviar" aria-label="Enviar">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg>
+    </button>
+  </form>
+</section>
+
+<script>
+  // Depois de publicar o bot no Cloudflare, cole aqui o endereço dele + /chat
+  // Exemplo: 'https://chatbot-gustavo.SEU-NOME.workers.dev/chat'
+  // Enquanto estiver vazio, o chat fica escondido e a página funciona normal.
+  const CHAT_URL = '';
+
+  const WHATS_URL = 'https://wa.me/5565996272381?text=' + encodeURIComponent('Olá, Gustavo! Vim pelo chat do site.');
+  const SAUDACAO = 'Oi! Sou o assistente virtual do Gustavo. Me conta: que tipo de negócio você tem e o que está procurando?';
+
+  if (CHAT_URL) {
+    const abrir = document.getElementById('chatAbrir');
+    const chat = document.getElementById('chat');
+    const fechar = document.getElementById('chatFechar');
+    const msgs = document.getElementById('chatMsgs');
+    const form = document.getElementById('chatForm');
+    const texto = document.getElementById('chatTexto');
+    const enviar = document.getElementById('chatEnviar');
+    const conversa = [];      // o que vai para a IA (começa sempre pelo visitante)
+    let passouParaWhats = false;
+
+    abrir.hidden = false;
+
+    function mostrar(textoMsg, quem) {
+      const div = document.createElement('div');
+      div.className = 'msg ' + (quem === 'eu' ? 'msg-eu' : 'msg-bot');
+      div.textContent = textoMsg;
+      msgs.appendChild(div);
+      msgs.scrollTop = msgs.scrollHeight;
+      return div;
+    }
+
+    function botaoWhats() {
+      if (passouParaWhats) return;
+      passouParaWhats = true;
+      const a = document.createElement('a');
+      a.className = 'btn chat-whats';
+      a.href = WHATS_URL; a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = 'Continuar no WhatsApp';
+      msgs.appendChild(a);
+      msgs.scrollTop = msgs.scrollHeight;
+    }
+
+    function abrirChat() {
+      chat.hidden = false; abrir.hidden = true;
+      abrir.setAttribute('aria-expanded', 'true');
+      if (!msgs.children.length) mostrar(SAUDACAO, 'bot');
+      texto.focus();
+    }
+    function fecharChat() {
+      chat.hidden = true; abrir.hidden = false;
+      abrir.setAttribute('aria-expanded', 'false');
+      abrir.focus();
+    }
+    abrir.addEventListener('click', abrirChat);
+    fechar.addEventListener('click', fecharChat);
+    chat.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharChat(); });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const pergunta = texto.value.trim();
+      if (!pergunta) return;
+      texto.value = '';
+      mostrar(pergunta, 'eu');
+      conversa.push({ role: 'user', content: pergunta });
+      while (conversa.length > 20) conversa.splice(0, 2);
+
+      enviar.disabled = true;
+      const digitando = document.createElement('div');
+      digitando.className = 'msg-digitando';
+      digitando.textContent = 'digitando...';
+      msgs.appendChild(digitando);
+      msgs.scrollTop = msgs.scrollHeight;
+
+      try {
+        const r = await fetch(CHAT_URL, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ mensagens: conversa }),
+        });
+        const dados = await r.json();
+        digitando.remove();
+        const resposta = dados.resposta || 'Não consegui responder agora. Me chame no WhatsApp!';
+        mostrar(resposta, 'bot');
+        if (r.ok) conversa.push({ role: 'assistant', content: resposta });
+        else conversa.pop();
+        if (dados.humano || !r.ok) botaoWhats();
+      } catch {
+        digitando.remove();
+        conversa.pop();
+        mostrar('Estou sem conexão agora. Me chame no WhatsApp que eu te respondo por lá.', 'bot');
+        botaoWhats();
+      } finally {
+        enviar.disabled = false;
+        texto.focus();
+      }
+    });
+  }
+</script>
 
 </body>
 </html>
