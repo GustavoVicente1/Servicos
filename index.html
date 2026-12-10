@@ -106,6 +106,9 @@
   .chat-form input:focus { outline: 2px solid #0B6B5D; outline-offset: 1px; border-color: transparent; }
   .chat-form button { border: 0; background: #0B6B5D; color: #FFFFFF; border-radius: 10px; padding: 0 16px; min-width: 44px; font: 600 15px Inter, system-ui, sans-serif; cursor: pointer; }
   .chat-form button:disabled { opacity: .5; cursor: default; }
+  .chat-opcoes { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chat-opcao { background: #FFFFFF; color: #0B6B5D; border: 1.5px solid #0B6B5D; border-radius: 999px; padding: 10px 14px; min-height: 44px; font: 600 14px Inter, system-ui, sans-serif; cursor: pointer; }
+  .chat-opcao:hover { background: #0B6B5D; color: #FFFFFF; }
   @media (max-width: 480px) { .chat { right: 12px; bottom: 12px; width: calc(100vw - 24px); } .chat-abrir { right: 12px; bottom: 12px; } }
 </style>
 </head>
@@ -212,7 +215,7 @@
 </button>
 <section class="chat" id="chat" hidden role="dialog" aria-label="Chat com o assistente do Gustavo">
   <div class="chat-topo">
-    <p>Assistente do Gustavo<small>Responde na hora · assistente virtual</small></p>
+    <p>Assistente do Gustavo<small>Respostas rápidas · assistente virtual</small></p>
     <button class="chat-fechar" id="chatFechar" type="button" aria-label="Fechar chat">
       <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
     </button>
@@ -220,7 +223,7 @@
   <div class="chat-msgs" id="chatMsgs" aria-live="polite"></div>
   <form class="chat-form" id="chatForm">
     <label for="chatTexto">Sua mensagem</label>
-    <input id="chatTexto" type="text" maxlength="1000" autocomplete="off" placeholder="Escreva sua dúvida..." required>
+    <input id="chatTexto" type="text" maxlength="1000" autocomplete="off" placeholder="Ou escreva sua dúvida..." required>
     <button type="submit" id="chatEnviar" aria-label="Enviar">
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg>
     </button>
@@ -228,102 +231,170 @@
 </section>
 
 <script>
-  // Depois de publicar o bot no Cloudflare, cole aqui o endereço dele + /chat
-  // Exemplo: 'https://chatbot-gustavo.SEU-NOME.workers.dev/chat'
-  // Enquanto estiver vazio, o chat fica escondido e a página funciona normal.
-  const CHAT_URL = '';
-
+  // =====================================================================
+  // Chatbot grátis: roda só no navegador, sem IA e sem servidor.
+  // Para mudar as respostas, edite o objeto RESPOSTAS abaixo.
+  // =====================================================================
   const WHATS_URL = 'https://wa.me/5565996272381?text=' + encodeURIComponent('Olá, Gustavo! Vim pelo chat do site.');
-  const SAUDACAO = 'Oi! Sou o assistente virtual do Gustavo. Me conta: que tipo de negócio você tem e o que está procurando?';
 
-  if (CHAT_URL) {
-    const abrir = document.getElementById('chatAbrir');
-    const chat = document.getElementById('chat');
-    const fechar = document.getElementById('chatFechar');
-    const msgs = document.getElementById('chatMsgs');
-    const form = document.getElementById('chatForm');
-    const texto = document.getElementById('chatTexto');
-    const enviar = document.getElementById('chatEnviar');
-    const conversa = [];      // o que vai para a IA (começa sempre pelo visitante)
-    let passouParaWhats = false;
+  const RESPOSTAS = {
+    inicio: {
+      texto: 'Oi! Sou o assistente virtual do Gustavo. Sobre o que você quer saber?',
+      opcoes: ['servicos', 'preco', 'prazo', 'como', 'whats'],
+    },
+    servicos: {
+      pergunta: 'Quais serviços você faz?',
+      texto: 'O Gustavo faz:\n• Landing page (site de uma página)\n• Catálogo online com botão de WhatsApp\n• Sistema de gestão de clientes\n• Perfil da Empresa no Google\n• Manutenção e atualização de sites',
+      opcoes: ['site', 'catalogo', 'sistema', 'google', 'manutencao'],
+    },
+    site: {
+      pergunta: 'Landing page',
+      texto: 'É um site de uma página que apresenta o seu negócio, os serviços e o contato, com botão de WhatsApp. Funciona bem no celular e abre rápido.',
+      opcoes: ['preco', 'prazo', 'whats'],
+    },
+    catalogo: {
+      pergunta: 'Catálogo online',
+      texto: 'Seus produtos com foto e preço numa página. O cliente escolhe e já chama você no WhatsApp com o pedido. Ótimo para lojas e quem vende pelo Instagram.',
+      opcoes: ['preco', 'prazo', 'whats'],
+    },
+    sistema: {
+      pergunta: 'Sistema de gestão',
+      texto: 'Um sistema simples, feito sob medida, para organizar clientes, agenda e tarefas. Você acessa pelo navegador, no computador ou no celular.',
+      opcoes: ['preco', 'prazo', 'whats'],
+    },
+    google: {
+      pergunta: 'Perfil no Google',
+      texto: 'O Gustavo cria e configura o Perfil da Empresa no Google para o seu negócio aparecer nas buscas e no Google Maps. O perfil fica na sua conta, ele só configura.',
+      opcoes: ['preco', 'whats'],
+    },
+    manutencao: {
+      pergunta: 'Manutenção',
+      texto: 'Por uma mensalidade, o Gustavo troca preços, fotos e textos do seu site sempre que você precisar.',
+      opcoes: ['preco', 'whats'],
+    },
+    preco: {
+      pergunta: 'Quanto custa?',
+      texto: 'O preço depende do que você precisa. O Gustavo faz um orçamento sem compromisso pelo WhatsApp: é só contar sobre o seu negócio.',
+      opcoes: ['whats', 'servicos'],
+    },
+    prazo: {
+      pergunta: 'Quanto tempo demora?',
+      texto: 'Depende do tamanho do projeto. O prazo vem junto com o orçamento, antes de você decidir qualquer coisa.',
+      opcoes: ['whats', 'como'],
+    },
+    como: {
+      pergunta: 'Como funciona?',
+      texto: '1. Você chama no WhatsApp e conta o que precisa.\n2. O Gustavo manda o orçamento com preço e prazo.\n3. Ele cria, mostra o andamento e ajusta até você aprovar.\n4. Publica o site e te ensina a usar.',
+      opcoes: ['whats', 'servicos'],
+    },
+    onde: {
+      pergunta: 'Onde você atende?',
+      texto: 'Cuiabá e Várzea Grande. O atendimento é todo pelo WhatsApp, de segunda a sexta, das 13h30 às 18h.',
+      opcoes: ['whats', 'servicos'],
+    },
+    whats: {
+      pergunta: 'Falar com o Gustavo',
+      texto: 'Toque no botão abaixo para falar direto com o Gustavo no WhatsApp. Ele responde de segunda a sexta, das 13h30 às 18h.',
+      whats: true,
+      opcoes: [],
+    },
+    naoEntendi: {
+      texto: 'Não entendi muito bem. Escolha uma das opções ou fale direto com o Gustavo no WhatsApp:',
+      opcoes: ['servicos', 'preco', 'whats'],
+    },
+  };
 
-    abrir.hidden = false;
+  // Palavras que o visitante pode digitar e para qual resposta levam.
+  const PALAVRAS = [
+    ['preco',      ['preço', 'preco', 'valor', 'quanto', 'custa', 'cobra', 'orçamento', 'orcamento', 'pagamento', 'parcel']],
+    ['prazo',      ['prazo', 'demora', 'tempo', 'quando fica', 'dias']],
+    ['catalogo',   ['catálogo', 'catalogo', 'produtos', 'loja', 'vender', 'vendas']],
+    ['sistema',    ['sistema', 'agenda', 'cadastro', 'controle', 'gestão', 'gestao', 'clientes']],
+    ['google',     ['google', 'maps', 'mapa', 'aparecer']],
+    ['manutencao', ['manutenção', 'manutencao', 'atualizar', 'atualização', 'mensalidade']],
+    ['site',       ['landing', 'site', 'página', 'pagina']],
+    ['onde',       ['onde', 'cidade', 'cuiabá', 'cuiaba', 'várzea', 'varzea', 'presencial', 'horário', 'horario']],
+    ['como',       ['como funciona', 'funciona', 'etapas', 'processo']],
+    ['whats',      ['whats', 'falar', 'atendente', 'humano', 'pessoa', 'contato', 'telefone', 'fechar', 'contratar']],
+    ['servicos',   ['serviço', 'servico', 'faz', 'oferece', 'trabalha']],
+    ['inicio',     ['oi', 'olá', 'ola', 'bom dia', 'boa tarde', 'boa noite', 'opa', 'eai', 'e aí']],
+  ];
 
-    function mostrar(textoMsg, quem) {
-      const div = document.createElement('div');
-      div.className = 'msg ' + (quem === 'eu' ? 'msg-eu' : 'msg-bot');
-      div.textContent = textoMsg;
-      msgs.appendChild(div);
-      msgs.scrollTop = msgs.scrollHeight;
-      return div;
+  function acharResposta(textoDigitado) {
+    const t = ' ' + textoDigitado.toLowerCase() + ' ';
+    for (const [chave, palavras] of PALAVRAS) {
+      if (palavras.some((p) => t.includes(p.length <= 3 ? ' ' + p : p))) return chave;
     }
+    return 'naoEntendi';
+  }
 
-    function botaoWhats() {
-      if (passouParaWhats) return;
-      passouParaWhats = true;
+  const abrir = document.getElementById('chatAbrir');
+  const chat = document.getElementById('chat');
+  const fechar = document.getElementById('chatFechar');
+  const msgs = document.getElementById('chatMsgs');
+  const form = document.getElementById('chatForm');
+  const texto = document.getElementById('chatTexto');
+  abrir.hidden = false;
+
+  function rolar() { msgs.scrollTop = msgs.scrollHeight; }
+
+  function mostrar(textoMsg, quem) {
+    const div = document.createElement('div');
+    div.className = 'msg ' + (quem === 'eu' ? 'msg-eu' : 'msg-bot');
+    div.textContent = textoMsg;
+    msgs.appendChild(div);
+    rolar();
+  }
+
+  function responder(chave) {
+    const r = RESPOSTAS[chave];
+    msgs.querySelectorAll('.chat-opcoes').forEach((el) => el.remove()); // tira opções antigas
+    mostrar(r.texto, 'bot');
+    if (r.whats) {
       const a = document.createElement('a');
       a.className = 'btn chat-whats';
       a.href = WHATS_URL; a.target = '_blank'; a.rel = 'noopener';
       a.textContent = 'Continuar no WhatsApp';
       msgs.appendChild(a);
-      msgs.scrollTop = msgs.scrollHeight;
     }
-
-    function abrirChat() {
-      chat.hidden = false; abrir.hidden = true;
-      abrir.setAttribute('aria-expanded', 'true');
-      if (!msgs.children.length) mostrar(SAUDACAO, 'bot');
-      texto.focus();
+    const opcoes = r.opcoes.length ? r.opcoes : ['servicos', 'preco'];
+    const caixa = document.createElement('div');
+    caixa.className = 'chat-opcoes';
+    for (const op of opcoes) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chat-opcao';
+      b.textContent = RESPOSTAS[op].pergunta;
+      b.addEventListener('click', () => { mostrar(RESPOSTAS[op].pergunta, 'eu'); responder(op); });
+      caixa.appendChild(b);
     }
-    function fecharChat() {
-      chat.hidden = true; abrir.hidden = false;
-      abrir.setAttribute('aria-expanded', 'false');
-      abrir.focus();
-    }
-    abrir.addEventListener('click', abrirChat);
-    fechar.addEventListener('click', fecharChat);
-    chat.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharChat(); });
-
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const pergunta = texto.value.trim();
-      if (!pergunta) return;
-      texto.value = '';
-      mostrar(pergunta, 'eu');
-      conversa.push({ role: 'user', content: pergunta });
-      while (conversa.length > 20) conversa.splice(0, 2);
-
-      enviar.disabled = true;
-      const digitando = document.createElement('div');
-      digitando.className = 'msg-digitando';
-      digitando.textContent = 'digitando...';
-      msgs.appendChild(digitando);
-      msgs.scrollTop = msgs.scrollHeight;
-
-      try {
-        const r = await fetch(CHAT_URL, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ mensagens: conversa }),
-        });
-        const dados = await r.json();
-        digitando.remove();
-        const resposta = dados.resposta || 'Não consegui responder agora. Me chame no WhatsApp!';
-        mostrar(resposta, 'bot');
-        if (r.ok) conversa.push({ role: 'assistant', content: resposta });
-        else conversa.pop();
-        if (dados.humano || !r.ok) botaoWhats();
-      } catch {
-        digitando.remove();
-        conversa.pop();
-        mostrar('Estou sem conexão agora. Me chame no WhatsApp que eu te respondo por lá.', 'bot');
-        botaoWhats();
-      } finally {
-        enviar.disabled = false;
-        texto.focus();
-      }
-    });
+    msgs.appendChild(caixa);
+    rolar();
   }
+
+  function abrirChat() {
+    chat.hidden = false; abrir.hidden = true;
+    abrir.setAttribute('aria-expanded', 'true');
+    if (!msgs.children.length) responder('inicio');
+    texto.focus();
+  }
+  function fecharChat() {
+    chat.hidden = true; abrir.hidden = false;
+    abrir.setAttribute('aria-expanded', 'false');
+    abrir.focus();
+  }
+  abrir.addEventListener('click', abrirChat);
+  fechar.addEventListener('click', fecharChat);
+  chat.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharChat(); });
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const pergunta = texto.value.trim();
+    if (!pergunta) return;
+    texto.value = '';
+    mostrar(pergunta, 'eu');
+    setTimeout(() => responder(acharResposta(pergunta)), 350);
+  });
 </script>
 
 </body>
